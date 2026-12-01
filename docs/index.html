@@ -100,9 +100,21 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .foot{text-align:center;font-size:13px;color:var(--mute);margin-top:8px;line-height:1.7}
 .err{background:#FFF1E8;color:var(--peach-ink);border-radius:var(--r-tile);padding:14px 16px;margin-bottom:16px;font-size:15px;display:flex;gap:12px;align-items:center}
 .err button{margin-left:auto;flex:none;height:36px;padding:0 14px;border-radius:var(--r-pill);background:#fff;font-weight:500;box-shadow:var(--sh-ctl)}
-.toast{position:fixed;left:50%;bottom:calc(36px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
-  background:#1F2026;color:#fff;font-size:15px;padding:12px 20px;border-radius:var(--r-pill);transition:opacity .2s,transform var(--spring);width:max-content;max-width:calc(100vw - 48px);text-align:center}
+.toast{position:fixed;z-index:40;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#1F2026;color:#fff;font-size:15px;line-height:1.45;padding:12px 20px;border-radius:var(--r-pill);transition:opacity .2s,transform var(--spring);width:max-content;max-width:calc(100vw - 48px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* 复制给桔子：紧挨在切页下面，不进标题那一行，也不盖住下面的「不会 / 会 / 熟练」 */
+.copybar{display:flex;justify-content:center;margin:0 0 16px}
+.copybar button{height:48px;padding:0 22px;border-radius:var(--r-pill);background:var(--mint);color:var(--mint-ink);white-space:nowrap;box-shadow:var(--sh-ctl);font:600 17px/1 var(--sans);transition:transform var(--spring)}
+.copybar button:active{transform:scale(.97)}
+.copydlg{position:fixed;inset:0;z-index:30;background:rgba(23,23,28,.28);display:flex;align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 16px 16px}
+.copydlg .box{width:min(560px,100%);margin-top:8px;background:#fff;border-radius:24px;box-shadow:var(--sh-card);padding:14px 14px 16px;display:flex;flex-direction:column;max-height:calc(100vh - 24px - env(safe-area-inset-top))}
+.copydlg .hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.copydlg h2{margin:0;flex:1;font:600 18px/1.35 var(--sans)}
+.copydlg .hd button{flex:none;height:40px;padding:0 16px;border-radius:var(--r-pill);background:var(--fill);font:600 16px/1 var(--sans)}
+.copydlg .hd button:active{transform:scale(.96)}
+.copydlg textarea{display:block;width:100%;min-height:180px;max-height:42vh;resize:none;border:0;border-radius:16px;background:#F3F5F8;padding:12px 14px;font:400 16px/1.65 var(--sans);color:var(--ink);-webkit-user-select:text;user-select:text}
+.copydlg p{margin:10px 2px 0;font-size:14px;color:var(--mute);line-height:1.55}
 /* 今天玩什么（早教）：一样一块，类别｜玩什么｜做到什么算熟练｜不会 会 熟练；★ = 24 个月儿保要测的 */
 .zjhd{display:flex;align-items:center;gap:12px}
 .zjhd h2{margin:0;font:600 20px/1.3 var(--sans)}
@@ -158,11 +170,17 @@ body.lock{overflow:hidden}
     <button data-tab="skills" aria-pressed="false">技能清单</button>
     <button data-tab="tips" aria-pressed="false">本周要点</button>
   </nav>
+  <div class="copybar"><button type="button" id="sendjuzi">复制状态发给桔子</button></div>
   <main id="zj"></main>
   <main id="skills" hidden></main>
   <main id="tips" hidden></main>
   <p class="foot" id="foot"></p>
 </div>
+<div class="copydlg" id="copydlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="copytitle">
+  <div class="hd"><h2 id="copytitle">长按全选，再复制</h2><button type="button" id="copyclose">关上</button></div>
+  <textarea id="copytext" readonly></textarea>
+  <p>按住上面的字不放，选「全选」，再点「拷贝」。然后去微信粘贴发给桔子。</p>
+</div></div>
 <div class="sheet" id="sheet" hidden><div class="wrap">
   <header class="top"><h1>每一类要练什么<small>从上往下练，填了「熟练」就换下一个</small></h1><button class="icb" id="zjclose" aria-label="关上"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div id="sheetBody"></div>
@@ -363,6 +381,126 @@ body.lock{overflow:hidden}
     } finally { $('reload').classList.remove('spin'); }
   }
 
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function stamp(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+  function dayFromTs(t) {
+    const n = Number(t); if (!n) return '';
+    const d = new Date(n); if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+  function plainObj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function skillMeta(k, rec) {
+    const s = S && S.skills && S.skills.find((x) => x.k === k);
+    const cut = String(k).indexOf('|');
+    const month = s ? s.month : (cut > 0 ? String(k).slice(0, cut) : '');
+    const name = s ? s.name : (cut > 0 ? String(k).slice(cut + 1) : String(k));
+    const nowLv = rec && rec.level ? String(rec.level) : '';
+    const oldLv = s && LEVELS.includes(s.level) ? s.level : '';
+    return { month, name, nowLv, oldLv, date: dayFromTs(rec && rec.t) };
+  }
+  function skillLine(k, rec) {
+    const m = skillMeta(k, rec);
+    const neu = m.nowLv || '未记下';
+    const change = m.oldLv ? `${m.oldLv} -> ${neu}` : neu;
+    return `- [${m.month}月] ${m.name}：${change}${m.date ? `（${m.date}）` : ''}`;
+  }
+  function zjMeta(k) {
+    if (S && S.zj && S.zj.cats) {
+      for (const c of S.zj.cats) {
+        const r = (c.rungs || []).find((x) => x.key === k);
+        if (r) return { cat: c.name, text: r.text };
+      }
+    }
+    const cut = String(k).indexOf('|');
+    return { cat: cut > 0 ? String(k).slice(0, cut) : '早教', text: cut > 0 ? String(k).slice(cut + 1) : String(k) };
+  }
+  function zjLine(k, rec) {
+    const m = zjMeta(k);
+    const lv = rec && rec.level ? String(rec.level) : '未记下';
+    const date = (rec && rec.date) || dayFromTs(rec && rec.t);
+    return `- [${m.cat}] ${m.text}：${lv}${date ? `（${date}）` : ''}`;
+  }
+  /* 现读 localStorage，不看内存里的副本。没有改动返回空字符串 */
+  function buildSyncText() {
+    const mineNow = plainObj(store.get('fufu-mine', {}));
+    const zjNow = plainObj(store.get('fufu-zj', {}));
+    const mineKeys = Object.keys(mineNow), zjKeys = Object.keys(zjNow);
+    if (!mineKeys.length && !zjKeys.length) return '';
+    const lines = [`【福福外婆页状态同步】${stamp(new Date())}`];
+    if (mineKeys.length) {
+      lines.push('', `一、技能清单改动（${mineKeys.length}项）`);
+      mineKeys.slice().sort((a, b) => {
+        const pa = skillMeta(a, mineNow[a]), pb = skillMeta(b, mineNow[b]);
+        const ma = Number(pa.month) || 0, mb = Number(pb.month) || 0;
+        if (ma !== mb) return ma - mb;
+        return String(pa.name).localeCompare(String(pb.name), 'zh');
+      }).forEach((k) => lines.push(skillLine(k, mineNow[k])));
+    }
+    if (zjKeys.length) {
+      lines.push('', `二、早教练习改动（${zjKeys.length}项）`);
+      zjKeys.slice().sort((a, b) => {
+        const pa = zjMeta(a), pb = zjMeta(b);
+        const c = String(pa.cat).localeCompare(String(pb.cat), 'zh');
+        return c || String(pa.text).localeCompare(String(pb.text), 'zh');
+      }).forEach((k) => lines.push(zjLine(k, zjNow[k])));
+    }
+    lines.push('', '（给桔子回写用的备份，不用看）', JSON.stringify({ mine: mineNow, zj: zjNow }));
+    return lines.join('\n');
+  }
+  /* 微信里 clipboard 经常异步失败，而且一失败用户手势就没了，execCommand 必须在同一次点击里先做 */
+  function execCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:0;outline:none;box-shadow:none;background:transparent;font-size:16px;opacity:0';
+    document.body.appendChild(ta);
+    let ok = false;
+    try {
+      const isiOS = /ipad|iphone|ipod/i.test(navigator.userAgent);
+      if (isiOS) {
+        const range = document.createRange();
+        range.selectNodeContents(ta);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+        ta.setSelectionRange(0, ta.value.length);
+      } else {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+      }
+      ok = document.execCommand('copy');
+    } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) {}
+    return ok;
+  }
+  function openCopyBox(text) {
+    const ta = $('copytext');
+    ta.value = text;
+    $('copydlg').hidden = false;
+    document.body.classList.add('lock');
+    setTimeout(() => { try { ta.focus({ preventScroll: true }); ta.setSelectionRange(0, ta.value.length); } catch (e) {} }, 60);
+  }
+  function closeCopyBox() {
+    $('copydlg').hidden = true;
+    if ($('sheet').hidden) document.body.classList.remove('lock');
+  }
+  function copyForJuzi() {
+    const text = buildSyncText();
+    if (!text) { toast('外婆还没改过状态，暂时不用发'); return; }
+    const okMsg = '已复制，直接去微信粘贴发给桔子就行';
+    let toasted = false, settled = false;
+    const done = () => { if (!toasted) { toasted = true; toast(okMsg); } };
+    const legacyOk = execCopy(text);
+    const clip = navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard.writeText(text) : null;
+    if (!clip) { if (legacyOk) done(); else openCopyBox(text); return; }
+    clip.then(() => { settled = true; done(); }).catch(() => {
+      settled = true;
+      if (legacyOk) done(); else openCopyBox(text);
+    });
+    setTimeout(() => { if (!settled && !toasted) { if (legacyOk) done(); else openCopyBox(text); } }, 1200);
+  }
+
   function setLevel(row, level) {
     const k = row.dataset.k, s = S.skills.find((x) => x.k === k); if (!s || lvOf(s) === level) return;
     mine[k] = { level, t: Date.now() };
@@ -382,6 +520,8 @@ body.lock{overflow:hidden}
     if (b.dataset.zl) { setZj(+b.closest('.zj').dataset.i, b.dataset.zl); return; }
     if (b.id === 'zjmore') { sheet(true); return; }
     if (b.id === 'zjclose') { sheet(false); return; }
+    if (b.id === 'sendjuzi') { copyForJuzi(); return; }
+    if (b.id === 'copyclose') { closeCopyBox(); return; }
     if (b.id === 'reload' || b.id === 'retry') load();
   });
   // 切回这个页面时取一次最新的清单
