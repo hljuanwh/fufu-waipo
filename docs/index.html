@@ -125,10 +125,18 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .zj .c{font-size:14px;color:var(--ink2);margin-top:4px;line-height:1.55}
 .zjnote{margin:2px 4px 0;font-size:14px;color:var(--mute);line-height:1.6}
 .zjplay{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--ink2);font-size:14px;line-height:1.5}
+.zjplay>:first-child{flex:1;min-width:0}
 .zjthumb{flex:none;width:48px;height:48px;padding:0;border:1px solid var(--line);background:#fff;border-radius:10px;overflow:hidden;cursor:zoom-in}
 .zjthumb img{display:block;width:100%;height:100%;object-fit:contain}
 .zjchoices h2{font-size:16px;margin:0 0 8px}
 .zjchoices b{display:block;color:var(--ink)}
+.zjcheckout{margin-top:0}
+.zjcheckout summary{cursor:pointer;font-weight:600}
+.zjcheckout .summary-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.zjcheckout .summary-level{flex:none;color:var(--mute);font-size:13px}
+.zjcheckout details{margin-top:8px}
+.zjchecklink{color:inherit;font-weight:600;background:transparent;border:0;padding:0;text-align:left;cursor:pointer}
+.zjkind{padding:5px 0;font-size:13px;font-weight:600;color:var(--mute)}
 #zjphoto{width:min(640px,calc(100% - 24px));max-height:90vh;padding:14px;border:0;border-radius:var(--r-tile);color:var(--ink);background:#fff}
 #zjphoto::backdrop{background:rgba(31,32,38,.75)}
 #zjphoto header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -286,6 +294,16 @@ body.lock{overflow:hidden}
     }
     return suggestions;
   }
+  const zjIsCheckup = (r) => !!r.star || /儿保[^；;]*27\s*月/.test(r.ref || '');
+  function zjNextRung(rungs) {
+    const open = rungs.filter((r) => zjLv(r) !== '熟练');
+    return open.find((r) => r.star) || open.find((r) => !r.toy) || open[0];
+  }
+  function zjCheckupRows(cats) {
+    const order = (r) => zjLv(r) === '熟练' ? 1 : 0;
+    return cats.flatMap((c) => c.rungs).filter(zjIsCheckup)
+      .sort((a, b) => order(a) - order(b) || Number(!!b.star) - Number(!!a.star));
+  }
   /* 今天玩哪几类、每类玩哪一阶（规则跟工作台插件 zjToday 一样，改了要一起改）：
      周一到周六按课表；周日复习，从「开始」那周算，单周复习周一那组、双周复习周二那组。
      每类玩第一个还没熟练的；今天填过的今天还显示它；全都熟练了（或周日）挑最久没练的熟练过的复习 */
@@ -303,9 +321,13 @@ body.lock{overflow:hidden}
       const R = c.rungs, todo = R.filter((r) => zjLv(r) !== '熟练'), done = R.filter((r) => zjLv(r) === '熟练');
       const marked = R.filter((r) => zjLast(r) === t);
       if (marked.length) return { c, r: marked[marked.length - 1], mode: sunday ? 'review' : 'learn', today: true };
-      if ((!sunday || !done.length) && todo.length) return { c, r: todo[0], mode: 'learn' };
+      if ((!sunday || !done.length) && todo.length) return { c, r: zjNextRung(todo), mode: 'learn' };
       return { c, r: done.reduce((a, b) => (zjLast(b) < zjLast(a) ? b : a)), mode: 'review' };
     });
+    if (!sunday) {
+      const priority = (r) => r.star ? 0 : zjIsCheckup(r) ? 1 : r.toy ? 3 : 2;
+      items.sort((a, b) => priority(a.r) - priority(b.r));
+    }
     return { grp, sunday, items };
   }
   const when = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1} 月 ${d.getDate()} 日`; };
@@ -363,7 +385,7 @@ body.lock{overflow:hidden}
     return `<button class="zjthumb" type="button" data-zphoto="${esc(r.key)}" aria-label="查看${esc(toy.title)}图片"><img src="${esc(toy.thumb || toy.photos[0])}" alt="" loading="lazy"></button>`;
   };
   const toyTitle = (r) => r.toy ? `${r.toy.title} · ${r.toy.stars} 星` : r.text;
-  const toyPlay = (r) => r.toy ? `<div class="zjplay">${toyPreview(r)}<span>${esc(r.play)}</span></div>` : '';
+  const toyPlay = (r) => r.toy ? `<div class="zjplay"><span>${esc(r.play)}</span>${toyPreview(r)}</div>` : '';
   function showToyPhoto(key) {
     const toy = (S.zj.toys || []).find((r) => r.key === key)?.toy;
     if (!toy?.photos.length) return;
@@ -383,42 +405,49 @@ body.lock{overflow:hidden}
     zjCats = zjOrganize(Z.cats, Z.toys || [], S.skills, age(birth, now).m, zjLv, zjLast, (m) => ymdS(addMonths(birth, m)));
     const plan = zjToday({ ...Z, cats: zjCats }, now); zjItems = plan.items;
     const pair = plan.sunday ? [] : zjDailyToys(zjCats, plan.items, now, zjLv, zjLast);
-    const left = zjCats.reduce((n, c) => n + c.rungs.filter((r) => r.star && zjLv(r) !== '熟练').length, 0);
+    const left = zjCheckupRows(zjCats).filter((r) => zjLv(r) !== '熟练').length;
     const sub = plan.sunday ? `周日 · 复习，${plan.items.length} 样` : `周${WK[now.getDay()]} · 今天玩 ${plan.items.length} 样，每样 6 分钟左右`;
     $('zj').innerHTML = `
       <section class="card">
         <div class="zjhd"><h2>${now.getMonth() + 1} 月 ${now.getDate()} 日<small>${sub}</small></h2>
           <button class="icb" id="zjmore" aria-label="每一类要练什么"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div>
-        <div class="zjtip">${STAR}<span>${left ? `星星是 24 个月儿保要测的，还有 ${left} 项没熟练` : '24 个月儿保要测的都熟练了'}</span></div>
+        <div class="zjtip">${STAR}<button class="zjchecklink" id="zjcheckup">儿保重点 · ${left ? `还有 ${left} 项待练` : '已练熟'}</button></div>
       </section>
       <section class="card">${plan.items.map(({ c, r, mode, today }, i) => {
         const steps = c.rungs.filter((x) => !x.pre), at = steps.indexOf(r);
         return `<div class="zj" data-i="${i}">
           <div class="k"><b>${esc(zjCatLabel(c.name))}</b>${mode === 'review' ? '<span class="tag">复习</span>' : at >= 0 ? `<span>第 ${at + 1} / ${steps.length} 个</span>` : ''}${today ? '<span class="did">今天填过</span>' : ''}</div>
-          <div class="n">${r.star ? STAR : ''}${esc(toyTitle(r))}</div>
+          <div class="n">${zjIsCheckup(r) ? STAR : ''}${esc(toyTitle(r))}</div>
           ${toyPlay(r)}
           ${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}
           <div class="lv">${LEVELS.map((l) => `<button data-zl="${l}" aria-pressed="${zjLv(r) === l}">${l}</button>`).join('')}</div>
         </div>`;
       }).join('') || '<div class="empty">今天没有安排</div>'}</section>
       <p class="zjnote">玩完点一下：<b>熟练</b>了，下次玩这一类就换下一个；<b>不会</b>、<b>会</b>，下次还玩这个。${plan.sunday ? '周日是复习，复习时不熟练了，会退回去重新练。' : ''}</p>
-      ${pair.length ? `<section class="card zjchoices"><h2>有空还可以玩</h2>${pair.map((r) => `<div class="zjplay">${toyPreview(r)}<div><b>${r.toy.stars === 2 ? '简单一点' : '挑战一下'} · ${esc(r.toy.title)}</b>${esc(r.play)}</div></div>`).join('')}</section>` : ''}`;
+      ${pair.length ? `<section class="card zjchoices"><h2>有空还可以玩</h2>${pair.map((r) => `<div class="zjplay"><div><b>${r.toy.stars === 2 ? '简单一点' : '挑战一下'} · ${esc(r.toy.title)}</b>${esc(r.play)}</div>${toyPreview(r)}</div>`).join('')}</section>` : ''}`;
   }
 
   function renderSheet() {
     const Z = S.zj; if (!Z) return;
     const cur = new Map(zjItems.map((x) => [x.c.name, x.r])), seen = new Set();
-    $('sheetBody').innerHTML = `<div class="zjtip" style="margin:0 0 4px">${STAR}<span>星星是 24 个月儿保要测的</span></div>` +
+    const checkup = zjCheckupRows(zjCats);
+    $('sheetBody').innerHTML = (checkup.length ? `<details class="card zjcheckout" id="zjchecklist">
+      <summary>儿保重点 · ${checkup.filter((r) => zjLv(r) !== '熟练').length} 项待练</summary>
+      ${checkup.map((r) => `<div class="summary-row"><div>${esc(r.text)}${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}</div><span class="summary-level">${zjLv(r)}</span></div>`).join('')}
+      ${Z.assessment?.length ? `<details><summary>原儿保对照（18–27 月龄）</summary><ul>${Z.assessment.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></details>` : ''}
+      </details>` : '') +
       [['一三五 · A 组', Z.A || []], ['二四六 · B 组', Z.B || []], ['其他', zjCats.map((c) => c.name)]].map(([title, names]) => {
         const cats = names.map((n) => zjCats.find((c) => c.name === n)).filter((c) => c && !seen.has(c.name)); if (!cats.length) return '';
         cats.forEach((c) => seen.add(c.name));
         return `<div class="zg">${title}</div>` + cats.map((c) => {
-          const now = cur.get(c.name) || c.rungs.find((r) => zjLv(r) !== '熟练');
-          return `<section class="card zc"><div class="hd"><b>${esc(zjCatLabel(c.name))}</b><span>${esc(c.tools)}</span></div>${c.rungs.map((r) => {
+          const now = cur.get(c.name) || zjNextRung(c.rungs);
+          return `<section class="card zc"><div class="hd"><b>${esc(zjCatLabel(c.name))}</b><span>${esc(c.tools)}</span></div>${c.rungs.map((r, i) => {
             const lv = zjLv(r);
-            return `<div class="zr${r === now ? ' now' : ''}${r.pre ? ' pre' : ''}"><span class="no">${r.pre ? '✓' : esc(r.n)}</span><div>
-              <div class="t">${r.star ? STAR : ''}${esc(toyTitle(r))}</div>${toyPlay(r)}${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}
-              ${r.unlock && r.ref ? `<div class="c">${esc(r.ref)}</div>` : ''}
+            const group = i === 0 || !!c.rungs[i - 1].toy !== !!r.toy ? `<div class="zjkind">${r.toy ? '玩具练习' : '早教练习'}</div>` : '';
+            const ref = r.ref && (zjIsCheckup(r) || /技能清单\s*2[5-9]\s*月/.test(r.ref)) ? r.ref.replace(/[，,]?\s*(现在(会|不会)|已熟练)/g, '').trim() : '';
+            return group + `<div class="zr${r === now ? ' now' : ''}${r.pre ? ' pre' : ''}"><span class="no">${r.pre ? '✓' : esc(r.n)}</span><div>
+              <div class="t">${zjIsCheckup(r) ? STAR : ''}${esc(toyTitle(r))}</div>${toyPlay(r)}${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}
+              ${ref ? `<div class="c">${esc(ref)}</div>` : ''}
               <span class="p l${LEVELS.indexOf(lv)}">${r === now ? `现在练 · ${lv}` : lv}</span></div></div>`;
           }).join('')}</section>`;
         }).join('');
@@ -590,6 +619,7 @@ body.lock{overflow:hidden}
     if (b.dataset.l) { setLevel(b.closest('.sk'), b.dataset.l); return; }
     if (b.dataset.zl) { setZj(+b.closest('.zj').dataset.i, b.dataset.zl); return; }
     if (b.id === 'zjmore') { sheet(true); return; }
+    if (b.id === 'zjcheckup') { sheet(true); if ($('zjchecklist')) $('zjchecklist').open = true; return; }
     if (b.dataset.zphoto) { showToyPhoto(b.dataset.zphoto); return; }
     if (b.id === 'zjclose') { sheet(false); return; }
     if (b.id === 'copy') { copyStatus(); return; }
