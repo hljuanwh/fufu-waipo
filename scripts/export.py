@@ -148,13 +148,19 @@ def read_toys(log):
 def read_zj(skills):
     """早教：梯子（早教计划.md 的 ### 类别 · 教具 + 表格）、一周课表、桔子在工作台填的熟练度（早教记录.md 最后一次）"""
     names = sorted(skills, key=lambda x: -len(x['name']))
-    log = {}
+    log, skips = {}, {}
     for line in read(ZJ_LOG).split('\n'):
         m = re.match(r'^- (\d{4}-\d{2}-\d{2}) (.+?)：(.+?)\s*\[熟练度::\s*(不会|会|熟练)\]\s*$', line)
         if m:
             key = f'{m.group(2)}|{m.group(3).strip()}'
             if key not in log or m.group(1) >= log[key]['date']:
                 log[key] = {'lv': m.group(4), 'date': m.group(1)}
+        skip = re.match(r'^- (\d{4}-\d{2}-\d{2}) (.+?)：(.+?)\s*\[跳过::\s*(\d+)\]\s*$', line)
+        if skip:
+            key = f'{skip.group(2)}|{skip.group(3).strip()}'
+            t = int(skip.group(4))
+            if key not in skips or t >= skips[key]['t']:
+                skips[key] = {'date': skip.group(1), 't': t}
     level = {x['k']: x['level'] for x in skills}
     cats, cur = [], None
     plan = read(ZJ_PLAN)
@@ -196,7 +202,7 @@ def read_zj(skills):
     assessment = re.findall(r'^\|\s*((?:18|21|24|27)\s*·\s*[^|]+?)\s*\|',
                             re.split(r'^## ', section[1], maxsplit=1, flags=re.M)[0], re.M) if len(section) > 1 else []
     return {'start': start.group(1) if start else '', 'days': days, 'A': days.get(1, []), 'B': days.get(2, []),
-            'cats': [x for x in cats if x['rungs']], 'toys': read_toys(log), 'assessment': assessment}
+            'cats': [x for x in cats if x['rungs']], 'toys': read_toys(log), 'assessment': assessment, 'skips': skips}
 
 
 def git(*args):
