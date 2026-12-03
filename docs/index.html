@@ -124,13 +124,15 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .zj .n{font:600 18px/1.5 var(--sans)}
 .zj .n .star{margin-right:4px;width:17px;height:17px}
 .zj .c{font-size:14px;color:var(--ink2);margin-top:4px;line-height:1.55}
-.zj-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px}
-.zj-actions .lv{margin:0}
-.zj-actions .lv button{flex:0 0 70px;min-width:0;padding-inline:8px}
+.zj-actions{display:flex;align-items:center;gap:12px;margin-top:10px}
+.zj-actions .lv{flex:1 1 0;min-width:0;max-width:408px;margin:0}
+.zj-actions .lv button{flex:1 1 0;min-width:0;max-width:132px;padding-inline:8px}
 .zjskip{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:var(--r-pill);background:rgba(255,255,255,.65);color:var(--ink2);font:500 14px/1 var(--sans);white-space:nowrap;cursor:pointer}
 .zjskip:active{background:var(--fill);transform:scale(.97)}
+.zj-actions .zjskip{flex:none;margin-left:auto;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--mute)}
+.zj-actions .zjskip:is(:hover,:active){background:transparent;color:var(--ink2);text-decoration:underline}
 .zjchoices .zjskip{margin-top:10px}
-@media(max-width:380px){.zj-actions{column-gap:8px}.zj-actions .lv button{flex-basis:60px;padding-inline:5px}}
+@media(max-width:380px){.zj-actions{gap:8px}.zj-actions .lv button{gap:3px;padding-inline:4px}}
 .zjplay{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--ink2);font-size:14px;line-height:1.5}
 .zjplay>:first-child{flex:1;min-width:0}
 .zjthumb{flex:none;width:72px;height:72px;padding:0;border:1px solid var(--line);background:#fff;border-radius:12px;overflow:hidden;cursor:zoom-in}
@@ -460,7 +462,7 @@ body.lock{overflow:hidden}
           <div class="n">${zjIsCheckup(r) ? STAR : ''}${esc(toyTitle(r))}</div>
           ${toyPlay(r)}
           ${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}
-          <div class="zj-actions"><div class="lv">${LEVELS.map((l) => `<button data-zl="${l}" aria-pressed="${zjLv(r) === l}">${l}</button>`).join('')}</div>${skipButton(r)}</div>
+          <div class="zj-actions"><div class="lv">${LEVELS.map((l) => `<button data-zl="${l}" aria-label="${l}" aria-pressed="${zjLv(r) === l}">${l}</button>`).join('')}</div>${skipButton(r)}</div>
         </div>`;
       }).join('') || '<div class="empty">今天没有安排</div>'}</section>
       ${weekly.length ? `<section class="card zjchoices"><div class="zjhd"><h2>有空还可以玩</h2></div>${weekly.map((r) =>
