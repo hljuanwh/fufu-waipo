@@ -39,6 +39,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 /* 顶部 */
 .top{display:flex;align-items:flex-start;gap:12px;margin:4px 0 18px}
 #age{white-space:nowrap}
+@media(max-width:380px){#title{min-width:0}#age{white-space:normal}}
 .top h1{margin:0;font:600 26px/1.25 var(--sans);letter-spacing:.01em}
 .top h1 small{display:block;margin-top:4px;font:400 15px/1.4 var(--sans);color:var(--ink2)}
 .topacts{margin-left:auto;flex:none;display:flex;align-items:flex-start;gap:8px}
@@ -79,10 +80,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .sk .c{font-size:13px;color:var(--mute);margin-top:2px}
 .sk .c .by{color:var(--peach-ink)}
 .lv{display:flex;gap:6px;margin-top:10px}
-.lv button{flex:1;height:42px;border-radius:var(--r-pill);background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(28,32,56,.1);font:500 15px/1 var(--sans);color:var(--mute);transition:background var(--spring),color var(--spring),transform var(--spring)}
+.lv button{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1;height:42px;padding:0 10px;border-radius:var(--r-pill);background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(28,32,56,.1);font:500 15px/1 var(--sans);color:var(--mute);white-space:nowrap;transition:background var(--spring),color var(--spring),transform var(--spring)}
 .lv button:active{transform:scale(.95)}
 .lv button[aria-pressed="true"]{font-weight:600;box-shadow:none}
-.lv button[aria-pressed="true"]::before{content:"✓ "}
+.lv button[aria-pressed="true"]::before{content:"✓";flex:none}
 .lv button[aria-pressed="true"]:is([data-l="不会"],[data-zl="不会"]){background:#DADDE5;color:var(--ink)}
 .lv button[aria-pressed="true"]:is([data-l="会"],[data-zl="会"]){background:var(--lime);color:var(--lime-ink)}
 .lv button[aria-pressed="true"]:is([data-l="熟练"],[data-zl="熟练"]){background:var(--mint);color:var(--mint-ink)}
@@ -123,14 +124,17 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .zj .n{font:600 18px/1.5 var(--sans)}
 .zj .n .star{margin-right:4px;width:17px;height:17px}
 .zj .c{font-size:14px;color:var(--ink2);margin-top:4px;line-height:1.55}
-.zj-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
-.zjskip{border:0;background:transparent;color:var(--ink2);font-size:14px;padding:8px;white-space:nowrap;cursor:pointer}
-.zjnote{margin:2px 4px 0;font-size:14px;color:var(--mute);line-height:1.6}
+.zj-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px}
+.zj-actions .lv{margin:0}
+.zj-actions .lv button{flex:0 0 70px;min-width:0;padding-inline:8px}
+.zjskip{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:var(--r-pill);background:rgba(255,255,255,.65);color:var(--ink2);font:500 14px/1 var(--sans);white-space:nowrap;cursor:pointer}
+.zjskip:active{background:var(--fill);transform:scale(.97)}
+.zjchoices .zjskip{margin-top:10px}
+@media(max-width:380px){.zj-actions{column-gap:8px}.zj-actions .lv button{flex-basis:60px;padding-inline:5px}}
 .zjplay{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--ink2);font-size:14px;line-height:1.5}
 .zjplay>:first-child{flex:1;min-width:0}
-.zjthumb{flex:none;width:48px;height:48px;padding:0;border:1px solid var(--line);background:#fff;border-radius:10px;overflow:hidden;cursor:zoom-in}
+.zjthumb{flex:none;width:72px;height:72px;padding:0;border:1px solid var(--line);background:#fff;border-radius:12px;overflow:hidden;cursor:zoom-in}
 .zjthumb img{display:block;width:100%;height:100%;object-fit:cover}
-.zj-divider{border:0;border-top:1px solid var(--line);margin:4px 0}
 .zjchoices .zjhd{margin-bottom:12px}
 .zjchoices .zjplay{margin-top:0}
 .zjcheckout{margin-top:0}
@@ -166,6 +170,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .zr.now+.zr{border-top-color:transparent}
 .zr.now .p{background:#1F2026;color:#fff}
 .zr.pre .t{color:var(--ink2)}
+.zr.pre .no{color:var(--mint-ink)}
 body.lock{overflow:hidden}
 [hidden]{display:none!important}
 </style>
@@ -420,7 +425,7 @@ body.lock{overflow:hidden}
   };
   const toyTitle = (r) => r.toy ? `${r.toy.title} · ${r.toy.stars} 星` : r.text;
   const toyPlay = (r) => r.toy ? `<div class="zjplay"><span>${esc(r.play)}</span>${toyPreview(r)}</div>` : '';
-  const skipButton = (r) => `<button class="zjskip" type="button" data-zskip="${esc(r.key)}" aria-label="跳过：${esc(r.toy?.title || r.text)}">跳过</button>`;
+  const skipButton = (r) => `<button class="zjskip" type="button" data-zskip="${esc(r.key)}" aria-label="换一个：${esc(r.toy?.title || r.text)}">换一个</button>`;
   function showToyPhoto(key) {
     const toy = (S.zj.toys || []).find((r) => r.key === key)?.toy;
     if (!toy?.photos.length) return;
@@ -449,7 +454,7 @@ body.lock{overflow:hidden}
         <div class="zjtip">${STAR}<button class="zjchecklink" id="zjcheckup">儿保重点 · ${left ? `还有 ${left} 项待练` : '已练熟'}</button></div>
       </section>
       <section class="card">${plan.items.map(({ c, r, mode, today }, i) => {
-        const steps = c.rungs.filter((x) => !x.pre), at = steps.indexOf(r);
+        const steps = c.rungs.filter((x) => zjLv(x) !== '熟练'), at = steps.indexOf(r);
         return `<div class="zj" data-i="${i}">
           <div class="k"><b>${esc(zjCatLabel(c.name))}</b>${mode === 'review' ? '<span class="tag">复习</span>' : at >= 0 ? `<span>第 ${at + 1} / ${steps.length} 个</span>` : ''}${today ? '<span class="did">今天填过</span>' : ''}</div>
           <div class="n">${zjIsCheckup(r) ? STAR : ''}${esc(toyTitle(r))}</div>
@@ -458,8 +463,7 @@ body.lock{overflow:hidden}
           <div class="zj-actions"><div class="lv">${LEVELS.map((l) => `<button data-zl="${l}" aria-pressed="${zjLv(r) === l}">${l}</button>`).join('')}</div>${skipButton(r)}</div>
         </div>`;
       }).join('') || '<div class="empty">今天没有安排</div>'}</section>
-      <p class="zjnote">玩完点一下：<b>熟练</b>了，下次玩这一类就换下一个；<b>不会</b>、<b>会</b>，下次还玩这个。${plan.sunday ? '周日是复习，复习时不熟练了，会退回去重新练。' : ''}</p>
-      ${weekly.length ? `<hr class="zj-divider"><section class="card zjchoices"><div class="zjhd"><h2>有空还可以玩</h2></div>${weekly.map((r) =>
+      ${weekly.length ? `<section class="card zjchoices"><div class="zjhd"><h2>有空还可以玩</h2></div>${weekly.map((r) =>
         `<div class="zj"><div class="zjplay"><div><div class="n">${esc(r.toy.title)}</div><div class="c">${esc(r.play)}</div>${skipButton(r)}</div>${toyPreview(r)}</div></div>`
       ).join('')}</section>` : ''}`;
   }
@@ -478,13 +482,16 @@ body.lock{overflow:hidden}
         cats.forEach((c) => seen.add(c.name));
         return `<div class="zg">${title}</div>` + cats.map((c) => {
           const now = cur.get(c.name) || zjNextRung(c.rungs);
-          return `<section class="card zc"><div class="hd"><b>${esc(zjCatLabel(c.name))}</b><span>${esc(c.tools)}</span></div>${c.rungs.map((r) => {
+          const done = c.rungs.filter((r) => zjLv(r) === '熟练');
+          const todo = c.rungs.filter((r) => zjLv(r) !== '熟练');
+          return `<section class="card zc"><div class="hd"><b>${esc(zjCatLabel(c.name))}</b><span>${esc(c.tools)}</span></div>${[...done, ...todo].map((r, i) => {
             const lv = zjLv(r);
+            const current = r === now && lv !== '熟练';
             const ref = r.ref && (zjIsCheckup(r) || /技能清单\s*2[5-9]\s*月/.test(r.ref)) ? r.ref.replace(/[，,]?\s*(现在(会|不会)|已熟练)/g, '').trim() : '';
-            return `<div class="zr${r === now ? ' now' : ''}${r.pre ? ' pre' : ''}"><span class="no">${r.pre ? '✓' : esc(r.n)}</span><div>
+            return `<div class="zr${current ? ' now' : ''}${lv === '熟练' ? ' pre' : ''}"><span class="no">${lv === '熟练' ? '✓' : i - done.length + 1}</span><div>
               <div class="t">${zjIsCheckup(r) ? STAR : ''}${esc(toyTitle(r))}</div>${toyPlay(r)}${r.ok ? `<div class="c">做到：${esc(r.ok)}</div>` : ''}
               ${ref ? `<div class="c">${esc(ref)}</div>` : ''}
-              <span class="p l${LEVELS.indexOf(lv)}">${r === now ? `现在练 · ${lv}` : lv}</span></div></div>`;
+              <span class="p l${LEVELS.indexOf(lv)}">${current ? `现在练 · ${lv}` : lv}</span></div></div>`;
           }).join('')}</section>`;
         }).join('');
       }).join('');
@@ -512,11 +519,11 @@ body.lock{overflow:hidden}
     if (!store.set('fufu-zj-skips', zjSkipped)) {
       if (old) zjSkipped[key] = old;
       else delete zjSkipped[key];
-      toast('这台手机存不了跳过记录');
+      toast('这台手机存不了换项记录');
       return;
     }
     render();
-    toast('已跳过，排到同类最后');
+    toast('已换一个，原项目排到同类最后');
   }
 
   function renderTips(m) {
